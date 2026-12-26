@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShieldCheck — private-payment pre-flight</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+label{display:block;margin:.8rem 0 .2rem;font-weight:600}input,textarea{width:100%;padding:.5rem;box-sizing:border-box}
+button{margin-top:1rem;padding:.6rem 1.2rem;font-size:1rem;cursor:pointer}
+.finding{border-left:4px solid #c0392b;padding:.4rem .8rem;margin:.6rem 0;background:#fafafa}
+pre{background:#111;color:#eee;padding:1rem;overflow:auto}</style></head>
+<body>
+<h1>ShieldCheck</h1>
+<p>Private payments still leak — through memos, exact amounts, reused addresses and timing.
+ShieldCheck audits your planned payment <strong>locally, before you send it</strong>, and explains
+in plain English what stays private and what stays public on a shielded route like AnomaPay.
+No wallet. No keys. No network calls.</p>
+
+<label>Amount</label><input id="amount" placeholder="e.g. 125">
+<label>Memo (optional)</label><textarea id="memo" rows="2"></textarea>
+<label>Draft public post (optional)</label><textarea id="post" rows="2"></textarea>
+<label><input type="checkbox" id="shielded" checked style="width:auto"> Using a shielded route (e.g. AnomaPay)</label>
+<label><input type="checkbox" id="sameAmount" style="width:auto"> Amount matches a public invoice/quote</label>
+<label><input type="checkbox" id="reused" style="width:auto"> Recipient address used publicly before</label>
+<label><input type="checkbox" id="timing" style="width:auto"> Sending right after a public event</label>
+<button id="run">Run pre-flight check</button>
+<div id="out"></div>
+
+<script type="module">
+import { auditPayment, redact } from "./src/shieldcheck.js";
+document.getElementById("run").onclick = () => {
+  const post = document.getElementById("post").value;
+  const r = auditPayment({
+    shielded: document.getElementById("shielded").checked,
+    amount: document.getElementById("amount").value,
+    memo: document.getElementById("memo").value,
+    announcement: post,
+    sameAmountAsPublic: document.getElementById("sameAmount").checked,
+    reusedAddress: document.getElementById("reused").checked,
+    immediateAfterPublicEvent: document.getElementById("timing").checked,
+  });
+  document.getElementById("out").innerHTML =
+    `<h2>Score: ${r.score}/100 — ${r.grade}</h2>` +
+    (r.findings.length ? r.findings.map(f =>
+      `<div class="finding"><strong>[${f.severity}] ${f.title}</strong><br>${f.detail}<br><em>Fix:</em> ${f.fix}</div>`).join("")
+      : "<p>No leaks found. Send it.</p>") +
+    (post ? `<h3>Safe version of your post</h3><pre>${redact(post)}</pre>` : "") +
+    `<h3>Privacy receipt</h3><pre>${JSON.stringify(r.receipt, null, 2)}</pre>`;
+};
+</script>
+</body></html>
